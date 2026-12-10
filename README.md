@@ -286,7 +286,7 @@ RimDoc+ deletes folders inside your game install when you ask it to repair one, 
 - It writes to your RimWorld install, its config folder, and two folders in your home directory (`~/RimDoc-Backups` and `~/RimDoc-Vault`)
 - Every file is copied to `<file>.rimdocbak` before it changes, and every run is undoable
 - There is no telemetry, analytics or crash reporter. The app is offline by default
-- Two things reach the network, both on request: `pnpm workshop` sends a list of public Workshop file ids to Steam's anonymous `GetPublishedFileDetails` (no account, key or credential; results cache for a week; the app works fully without it), and **Fetch** retrieves a shared log from a gist link you pasted
+- Three things reach the network, all on request: `pnpm workshop` sends a list of public Workshop file ids to Steam's anonymous `GetPublishedFileDetails` (no account, key or credential; results cache for a week; the app works fully without it), **Fetch** retrieves a shared log from a gist link you pasted, and **Subscribe** asks the Steam client already running on your machine to subscribe to a Workshop item through Valve's own API in your game install, which Steam then downloads (RimDoc+ sends nothing itself and never sees your account)
 - The patch probe reads .NET metadata and never loads an assembly, so no mod code runs during a check
 - A CI security scan runs on every pull request and push to main
 
