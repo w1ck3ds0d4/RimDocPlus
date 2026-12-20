@@ -138,6 +138,8 @@ What holds it to that:
 - **Nothing goes with it.** The request carries the URL you pasted. No identifier of your
   machine, no mod list, no path.
 - **You press the button.** Nothing fetches on startup, on a scan, or on a timer.
+- **It ends.** The answer may be at most 24 MiB, and the whole fetch, redirects included, gets
+  two minutes. A link that stops answering gives up with a message instead of waiting for good.
 
 If you would rather make no request at all, **Copy to clipboard** sits beside **Share logs**
 in the same debug window and puts the identical text on your clipboard. Paste it into the

@@ -842,6 +842,13 @@ const LOG_HOSTS: &[&str] = &["gist.github.com", "gist.githubusercontent.com"];
 /// A shared log is text. Well past any real log and far short of anything worth streaming.
 const MAX_SHARED_LOG: usize = 24 * 1024 * 1024;
 
+/// How long fetching a shared log may take in all, from looking up the host to the last byte.
+///
+/// ureq waits as long as it takes unless told otherwise, so a link that stops answering would
+/// keep the fetch open for good. Two minutes still fits the largest log this takes on a slow
+/// line (24 MiB at about 1.7 Mbit/s), and a real log is a small part of that.
+const SHARED_LOG_DEADLINE: Duration = Duration::from_secs(120);
+
 /// The host of an https URL, exactly as written.
 ///
 /// Hand-parsed rather than pulled through a URL crate, because the only question being asked
@@ -887,22 +894,44 @@ fn fetch_shared_log(url: String) -> Result<SessionLog, String> {
     }
 
     let target = raw_gist_url(url);
-    let mut response = ureq::get(&target)
-        .call()
-        .map_err(|e| format!("Could not fetch that link: {e}"))?;
-
-    let text = response
-        .body_mut()
-        .with_config()
-        .limit(MAX_SHARED_LOG as u64)
-        .read_to_string()
-        .map_err(|e| format!("Could not read what came back: {e}"))?;
+    let text = fetch_text(&target, SHARED_LOG_DEADLINE)?;
 
     if text.trim().is_empty() {
         return Err("That link returned nothing.".into());
     }
 
     Ok(SessionLog { path: target, text })
+}
+
+/// The text at `target`, read whole, within `deadline` and `MAX_SHARED_LOG`.
+///
+/// Kept apart from `fetch_shared_log` so the tests can point it at a local server that
+/// stalls, which the host check there would rightly refuse.
+fn fetch_text(target: &str, deadline: Duration) -> Result<String, String> {
+    let mut response = ureq::get(target)
+        .config()
+        .timeout_global(Some(deadline))
+        .build()
+        .call()
+        .map_err(|e| fetch_failed("Could not fetch that link", e))?;
+
+    response
+        .body_mut()
+        .with_config()
+        .limit(MAX_SHARED_LOG as u64)
+        .read_to_string()
+        .map_err(|e| fetch_failed("Could not read what came back", e))
+}
+
+/// What a player reads when a fetch fails. Running out of time gets its own words, since
+/// ureq's ("timeout: global") would leave them guessing what to do next.
+fn fetch_failed(what: &str, e: ureq::Error) -> String {
+    match e {
+        ureq::Error::Timeout(_) => {
+            "That link took too long, so the fetch gave up. Paste the log itself instead.".into()
+        }
+        e => format!("{what}: {e}"),
+    }
 }
 
 /// What the probe reports about one Harmony patch class.
@@ -2039,8 +2068,6 @@ mod tests {
         assert!(after.contains("AppWorkshop"));
     }
 
-    /// An id Steam has no record of installing is not an error: the folder removal beside it
-    /// is the part that matters, and a manifest that never mentioned it is already correct.
     #[test]
     fn a_shared_log_link_is_matched_on_the_whole_host() {
         assert_eq!(
@@ -2092,6 +2119,52 @@ mod tests {
         assert_eq!(
             raw_gist_url("https://gist.github.com/x/abc/"),
             "https://gist.github.com/x/abc/raw"
+        );
+    }
+
+    /// A local server that takes one connection, sends `reply` and then goes quiet. It hangs
+    /// up when the test drops the sender, or after ten seconds, so a deadline that never fires
+    /// fails the test rather than hanging it.
+    fn quiet_server(reply: &'static [u8]) -> (String, std::sync::mpsc::Sender<()>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/raw", listener.local_addr().unwrap());
+        let (hang_up, wait) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            std::io::Write::write_all(&mut stream, reply).unwrap();
+            let _ = wait.recv_timeout(Duration::from_secs(10));
+        });
+        (url, hang_up)
+    }
+
+    #[test]
+    fn a_link_that_never_answers_gives_up_at_the_deadline() {
+        let (url, _hang_up) = quiet_server(b"");
+        let started = Instant::now();
+        let err = fetch_text(&url, Duration::from_millis(300)).unwrap_err();
+        assert!(err.contains("took too long"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    /// The deadline has to cover the body too: ureq hands the response back after the
+    /// headers, and a log that stops arriving halfway would otherwise hold the read open.
+    #[test]
+    fn a_log_that_stops_arriving_halfway_gives_up_at_the_deadline() {
+        let (url, _hang_up) =
+            quiet_server(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nOnly the first line");
+        let started = Instant::now();
+        let err = fetch_text(&url, Duration::from_millis(300)).unwrap_err();
+        assert!(err.contains("took too long"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_link_that_answers_in_time_still_gives_its_text() {
+        let (url, _hang_up) =
+            quiet_server(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nRimWorld\n");
+        assert_eq!(
+            fetch_text(&url, Duration::from_secs(5)).unwrap(),
+            "RimWorld\n"
         );
     }
 
@@ -2185,6 +2258,8 @@ mod tests {
         ));
     }
 
+    /// An id Steam has no record of installing is not an error: the folder removal beside it
+    /// is the part that matters, and a manifest that never mentioned it is already correct.
     #[test]
     fn forgetting_an_unknown_item_is_not_a_failure() {
         let tmp = tempdir().unwrap();
