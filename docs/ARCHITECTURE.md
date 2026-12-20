@@ -212,7 +212,8 @@ this list, it cannot do.
 `hash_mod`, `vault_list`, `is_steam_running`, `is_game_running`.
 
 **Reaches the network:** `fetch_shared_log`, and only when a gist link has been pasted and
-the button pressed. Two hosts, matched on the whole host segment, https only. It exists
+the button pressed. Two hosts, matched on the whole host segment, https only, two minutes at
+most. It exists
 because RimWorld's Share logs uploads to a gist and leaves nothing on disk to read instead.
 See [SECURITY-MODEL.md](SECURITY-MODEL.md#network).
 
