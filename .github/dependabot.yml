@@ -18,6 +18,16 @@ updates:
       interval: monthly
     commit-message:
       prefix: chore
+    # The Tauri CLI refuses to build when the npm packages and the Rust `tauri` crate differ
+    # in major.minor, so these two are held on 2.12 to match src-tauri. Moving the crate to
+    # 2.13 also needs tauri-build and tauri-plugin on 2.8 (tauri 2.13 wants tauri-utils
+    # ~2.11.1, while tauri-plugin 2.7.1 pins ~2.10.1), which rewrites most of Cargo.lock.
+    # Delete both entries when that bump is done on purpose. 2.12.x patches still come through.
+    ignore:
+      - dependency-name: "@tauri-apps/api"
+        versions: [">=2.13.0"]
+      - dependency-name: "@tauri-apps/cli"
+        versions: [">=2.13.0"]
     groups:
       npm-patch:
         update-types: [patch]
