@@ -8,6 +8,7 @@ import { inShell, isSteamRunning, runFileActions, targetsOf } from "../lib/shell
 import { record } from "../lib/history";
 import { useConfirm } from "./Confirm";
 import { formatBytes } from "../lib/format";
+import { cleanDescription } from "../lib/description";
 
 export interface ModDetailProps {
   mod: ModEntry;
@@ -111,7 +112,7 @@ export function ModDetail({ mod, scan, workshop, findings, onOpen, onClose }: Mo
           {mod.description && (
             <section>
               <h3>Description</h3>
-              <p className="description">{clean(mod.description)}</p>
+              <p className="description">{cleanDescription(mod.description)}</p>
             </section>
           )}
 
@@ -388,21 +389,6 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
       <dd>{value}</dd>
     </div>
   );
-}
-
-/**
- * RimWorld descriptions are rich text, not plain text.
- *
- * Authors write real markup in them and the game renders a subset. Stripping the tags is
- * closer to what the player sees on the Workshop page than printing them raw, and safer
- * than trying to render markup nobody validated.
- */
-function clean(description: string): string {
-  return description
-    .replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi, "")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 function initials(name: string): string {
