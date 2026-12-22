@@ -3,10 +3,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every Monday as well: a hole can be found in a package long after it was installed.
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 permissions:
   contents: read
+  vulnerability-alerts: read # GitHub's list of holes in the packages
+  security-events: write # findings of the code review go to the Security tab, not to this page
 jobs:
   scan:
-    uses: wickitlab/SecureCheck/.github/workflows/scan.yml@v1
-    secrets: inherit
+    uses: wickitlab/SecureCheck/.github/workflows/scan.yml@v2
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

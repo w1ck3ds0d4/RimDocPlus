@@ -1,0 +1,25 @@
+name: Updates
+
+# Merges the small updates Dependabot proposes once they are checked, and lists the ones that need
+# a person. The rules: https://github.com/wickitlab/SecureCheck/blob/main/HOW_IT_WORKS.md#the-updates
+on:
+  schedule:
+    - cron: "30 4 * * 1" # Mondays, before the security scan
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: "Only say what would be merged"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # to merge
+  pull-requests: read
+  actions: read # to see whether the tests passed
+
+jobs:
+  updates:
+    uses: wickitlab/SecureCheck/.github/workflows/updates.yml@v2
+    with:
+      tests: ci.yml
+      trial: ${{ inputs.trial == true }}
