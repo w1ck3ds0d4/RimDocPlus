@@ -12,8 +12,8 @@ built-out spec ships.
 
 ## Now
 
-- [ ] **Add CHANGELOG.md**: a Keep a Changelog file built from tags and merged PRs, since v0.1.0
-      shipped 2026-09-08 with no changelog in tree. Done when: the file exists and covers v0.1.0.
+- [x] **Add CHANGELOG.md**: a Keep a Changelog file built from tags and merged PRs, since v0.1.0
+      shipped 2026-09-08 with no changelog in tree. Done when: the file exists and covers v0.1.0. (#59)
 - [ ] **Decide on the v1 acceptance bar**: the app has no ROADMAP.md today despite being the
       most actively developed repo in the fleet; this file starts that, but the maintainer should confirm
       whether "continue" or an explicit "release: v1" framing fits better given it is already
@@ -24,7 +24,8 @@ built-out spec ships.
 - [ ] **Harmony target resolution via the sidecar**: report patches whose target method no
       longer exists in the running game version. Done when: the rule ships with a fixture-backed
       test and the sidecar's PatchProbe supports the lookup.
-- [ ] **Clear the one open Dependabot alert**. Done when: the alert closes with a green CI run.
+- [x] **Clear the one open Dependabot alert**. Done when: the alert closes with a green CI run.
+      (dismissed 2026-12-20: glib only comes in on Linux, which RimDoc+ does not ship for)
 
 ## Next
 

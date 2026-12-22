@@ -1,47 +1,66 @@
 version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
+
+# npm and Rust share one pull request a month: the Tauri packages exist on both sides and have to
+# move together.
+multi-ecosystem-groups:
+  monthly:
     schedule:
       interval: monthly
     commit-message:
       prefix: chore
-    groups:
-      github-actions-patch:
-        update-types: [patch]
-      github-actions-updates:
-        update-types: [minor, major]
 
+updates:
+  # Small steps only, and nothing released in the last week. updates.yml merges them once the tests
+  # passed. Bigger steps are planned by hand, and updates.yml lists them. Security fixes do not
+  # follow these rules.
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: monthly
-    commit-message:
-      prefix: chore
+    multi-ecosystem-group: monthly
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
     # The Tauri CLI refuses to build when the npm packages and the Rust `tauri` crate differ
-    # in major.minor, so these two are held on 2.12 to match src-tauri. Moving the crate to
+    # in major.minor, so all of Tauri is held on 2.12, here and under cargo. Moving the crate to
     # 2.13 also needs tauri-build and tauri-plugin on 2.8 (tauri 2.13 wants tauri-utils
     # ~2.11.1, while tauri-plugin 2.7.1 pins ~2.10.1), which rewrites most of Cargo.lock.
     # Delete both entries when that bump is done on purpose. 2.12.x patches still come through.
     ignore:
-      - dependency-name: "@tauri-apps/api"
-        versions: [">=2.13.0"]
-      - dependency-name: "@tauri-apps/cli"
-        versions: [">=2.13.0"]
-    groups:
-      npm-patch:
-        update-types: [patch]
-      npm-updates:
-        update-types: [minor, major]
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: cargo
     directory: /src-tauri
+    multi-ecosystem-group: monthly
+    patterns: ["*"]
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # The Rust half of the Tauri hold above.
+      - dependency-name: "tauri*"
+        update-types: ["version-update:semver-minor"]
+      # Below 1.0.0 a minor is a big step too, and one of them would hold up all the others.
+      - dependency-name: "base64"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "image"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "libloading"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "sha2"
+        update-types: ["version-update:semver-minor"]
+
+  # Workflows name their actions by major version, so every update here is a big step.
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: monthly
+      interval: quarterly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
     groups:
-      cargo-patch:
-        update-types: [patch]
-      cargo-updates:
-        update-types: [minor, major]
+      github-actions:
+        patterns: ["*"]
