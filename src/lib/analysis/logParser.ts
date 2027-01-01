@@ -575,14 +575,14 @@ function rememberDefs(event: LogEvent, line: string): void {
   if (cross) {
     event.defs.missing ??= `${cross[1]} ${cross[2]}`;
     const wanted = [cross[3], cross[4]].filter(Boolean).join(" ");
-    if (wanted && !event.defs.affected.includes(wanted) && event.defs.affected.length < 40) {
+    if (wanted && !event.defs.affected.includes(wanted)) {
       event.defs.affected.push(wanted);
     }
     return;
   }
   const staticAsset = STATIC_ASSET.exec(line.trim());
   if (staticAsset) {
-    if (!event.defs.affected.includes(staticAsset[1]) && event.defs.affected.length < 40) {
+    if (!event.defs.affected.includes(staticAsset[1])) {
       event.defs.affected.push(staticAsset[1]);
     }
     return;
@@ -591,7 +591,7 @@ function rememberDefs(event: LogEvent, line: string): void {
   if (config) {
     event.defs.reason ??= config[2].trim();
     const def = config[1].trim();
-    if (!event.defs.affected.includes(def) && event.defs.affected.length < 40) {
+    if (!event.defs.affected.includes(def)) {
       event.defs.affected.push(def);
     }
   }
@@ -743,6 +743,18 @@ function missingNameOf(event: LogEvent): string | undefined {
   return event.defs?.missing?.split(" ")[1];
 }
 
+/**
+ * The names under a def finding, one per line.
+ *
+ * Only the list is cut short. Every name is still collected, because the title and the badge
+ * count them, and a list capped while collecting made 60 broken defs read as 40.
+ */
+function nameList(names: string[]): string {
+  const shown = names.slice(0, 40).map((name) => "  " + name);
+  if (names.length > shown.length) shown.push(`  and ${names.length - shown.length} more`);
+  return shown.join(NEWLINE);
+}
+
 /** A category's repair, which some categories decide per finding. */
 function fixKindOf(explanation: Explanation | undefined, event: LogEvent): string | undefined {
   return typeof explanation?.fixKind === "function" ? explanation.fixKind(event) : explanation?.fixKind;
@@ -843,7 +855,7 @@ const EXPLANATIONS: Record<string, Explanation> = {
         "which is why they are one row rather than twenty.";
       const types = e.defs?.affected ?? [];
       if (types.length === 0) return said;
-      return said + NEWLINE + NEWLINE + "Types:" + NEWLINE + types.map((t) => "  " + t).join(NEWLINE);
+      return said + NEWLINE + NEWLINE + "Types:" + NEWLINE + nameList(types);
     },
   },
   "translation-errors": {
@@ -969,7 +981,7 @@ const EXPLANATIONS: Record<string, Explanation> = {
         "is missing, disabled, or loading after the mod that needs it.";
       const affected = e.defs?.affected ?? [];
       if (affected.length === 0) return said;
-      return said + NEWLINE + NEWLINE + "Wanted by:" + NEWLINE + affected.map((d) => "  " + d).join(NEWLINE);
+      return said + NEWLINE + NEWLINE + "Wanted by:" + NEWLINE + nameList(affected);
     },
   },
   "missing-type": {
@@ -1000,7 +1012,7 @@ const EXPLANATIONS: Record<string, Explanation> = {
         "your game. The reason is the game's own words.";
       const affected = e.defs?.affected ?? [];
       if (affected.length === 0) return said;
-      return said + NEWLINE + NEWLINE + "Rejected:" + NEWLINE + affected.map((d) => "  " + d).join(NEWLINE);
+      return said + NEWLINE + NEWLINE + "Rejected:" + NEWLINE + nameList(affected);
     },
   },
 };
